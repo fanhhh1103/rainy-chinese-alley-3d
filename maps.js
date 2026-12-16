@@ -1,10 +1,13 @@
 import * as T from './vendor/three.module.js'
 import {rand} from './world.js'
 
-export async function loadMaps(){
+export async function loadMaps(report){
  const loader=new T.TextureLoader()
  const [road,wall]=await Promise.all(['./aggregate.png','./patina.png'].map(async name=>{
-  const t=await loader.loadAsync(name)
+  const data=await Trial.bytes(name,report)
+  const tmp=URL.createObjectURL(new Blob([data]))
+  let t
+  try{t=await loader.loadAsync(tmp)}finally{URL.revokeObjectURL(tmp)}
   t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4
   return t
  }))

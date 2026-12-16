@@ -3,8 +3,8 @@ import {axis,build,V,hotspots} from './world.js'
 import {probes,localLights,low,size,skyShader,shadows} from './light.js'
 import {vertex,material,ground,dome,fullscreen,post,meter,prefilter} from './shaders.js'
 
-import {loadMaps} from './maps.js'
-import {seatHakimi} from './hakimi.js'
+import {loadMaps} from './maps.js?boot=1'
+import {seatHakimi} from './hakimi.js?boot=1'
 import {controls,soundtrack,dropAge,sources} from './sound.js'
 import {tour,duration,distance,stepLength} from './motion.js'
 const capture=new URLSearchParams(location.search).has('capture')
@@ -15,6 +15,7 @@ hud.hidden=capture
 const listen=capture?null:controls(hud.querySelector("button"))
 const gl=renderer.getContext()
 if(!gl.getExtension('EXT_color_buffer_float'))throw Error('Requires WebGL2 float color buffers')
+Trial.step(8,'正在搭建雨巷…');await Trial.paint();
 const solid=build()
 const camera=new T.PerspectiveCamera(54.2,1,.04,145),mirror=camera.clone()
 const scene=new T.Scene(),screen=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
@@ -31,7 +32,17 @@ screen.add(full);renderer.setRenderTarget(env);renderer.render(screen,ortho)
 full.material.dispose()
 const mirrorVP=new T.Matrix4()
 const uniforms=data=>Object.fromEntries(Object.entries(data).map(([k,value])=>[k,{value}]))
-const maps=await loadMaps()
+// Decoded size of aggregate.png, patina.png and the character GLB.
+const total=16913835
+let loaded=0
+function report(n){
+ loaded+=n
+ Trial.step(12+Math.min(1,loaded/total)*62,'正在下载街巷贴图和哈基米…',(loaded/1048576).toFixed(1)+' / '+(total/1048576).toFixed(1)+' MB')
+}
+report(0)
+const [maps,model]=await Promise.all([loadMaps(report),Trial.bytes('./hakimi_chibi_rigged.glb',report)])
+Trial.step(76,'正在计算巷内光照…')
+await Trial.paint()
 const common=uniforms({...maps,...shadows(renderer,solid,maps.atlas),sky:env.texture,bulbs:localLights(),field:probes(),low,extent:size})
 const surface=(fragmentShader,more={})=>new T.ShaderMaterial({vertexShader:vertex,fragmentShader,uniforms:{...common,...uniforms(more)},side:T.DoubleSide})
 const shells=new T.Mesh(solid,surface(material))
@@ -43,7 +54,9 @@ beads.frustumCulled=false
 scene.add(beads)
 const floor=new T.Mesh(new T.PlaneGeometry(145,145).rotateX(-Math.PI/2),surface(ground,{mirrorVP,drips,reflection:reflection.texture,lamps:[0,1,4,5].map(i=>hotspots[i][0])}))
 scene.add(shells,sky,floor)
-const hakimi=await seatHakimi(scene,common)
+Trial.step(85,'正在布置哈基米和雨滴…')
+await Trial.paint()
+const hakimi=await seatHakimi(scene,common,model)
 const downsample=new T.ShaderMaterial({vertexShader:fullscreen,fragmentShader:prefilter,uniforms:uniforms({source:frame.texture})})
 const exposurePass=new T.ShaderMaterial({vertexShader:fullscreen,fragmentShader:meter,uniforms:uniforms({hdr:reduced.texture,previous:null,blend:1})})
 let eye=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false}),lastEye=eye.clone(),prevTime=-1
@@ -121,7 +134,7 @@ function encodeFrame(t,mode){
 const keys=new Set()
 let auto=false,autoTime=0,time=0,last=0,stride=0,drag=false
 function status(){
- document.querySelector('span').textContent=(auto?'自动漫步':'WASD / 方向键行走　拖动环顾')+'　·　空格切换漫步　 H 隐藏　 R 复位'
+ hud.querySelector('span').textContent=(auto?'自动漫步':'WASD / 方向键行走　拖动环顾')+'　·　空格切换漫步　 H 隐藏　 R 复位'
 }
 function reset(){auto=false;autoTime=0;stride=0;setPose(home);status()}
 reset()
@@ -159,6 +172,11 @@ function update(dt){
  draw(clock)
 }
 function loop(now){update(Math.min(.08,(now-last)*.001));last=now;requestAnimationFrame(loop)}
+Trial.step(94,'正在绘制雨后街景…')
+await Trial.paint()
+draw(0)
+await Trial.ready()
+last=performance.now()
 if(!capture)requestAnimationFrame(loop)
 else window.walk={
  info:()=>({renderer:gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),webgl:gl.getParameter(gl.VERSION),size:[canvas.width,canvas.height],triangles:solid.index.count/3+hakimi.triangles,hakimi:hakimi.name,vertices:hakimi.vertices,modelBounds:hakimi.bounds,home,fov:camera.fov,ua:navigator.userAgent}),

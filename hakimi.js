@@ -3,8 +3,8 @@ import {GLTFLoader} from './lib/GLTFLoader.js'
 import {corner,V} from './world.js'
 import {lighting} from './shaders.js'
 
-export async function seatHakimi(scene,common){
- const glb=await new GLTFLoader().loadAsync('./hakimi_chibi_rigged.glb')
+export async function seatHakimi(scene,common,data){
+ const glb=await new GLTFLoader().parseAsync(data,'./')
  const root=glb.scene
  const bone=name=>root.getObjectByName(name)
  const body=bone('ChibiMesh'),tail=bone('Tail'),head=bone('Head')
